@@ -14,6 +14,7 @@ import {
   Share,
 } from '@element-plus/icons-vue'
 import brandSpark from '@/assets/icons/brand-spark.svg'
+import LandingShowcase from '@/components/LandingShowcase.vue'
 import { useUserStore } from '@/stores/userStore'
 
 type ExampleKey = 'extract' | 'hash' | 'screenshot'
@@ -168,6 +169,7 @@ const quickSteps = [
         </RouterLink>
 
         <nav class="header-nav" aria-label="主导航">
+          <a href="#showcase">实机演示</a>
           <a href="#capabilities">核心能力</a>
           <a href="#quickstart">快速接入</a>
           <a href="#architecture">工程特性</a>
@@ -247,6 +249,8 @@ const quickSteps = [
           <pre class="code-block response-block"><code>{{ activeExample.response }}</code></pre>
         </div>
       </section>
+
+      <LandingShowcase />
 
       <section id="capabilities" class="content-section">
         <div class="section-head">
@@ -818,6 +822,35 @@ const quickSteps = [
   .capability-grid,
   .steps-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .header-inner {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .brand {
+    font-size: 19px;
+    flex-shrink: 0;
+  }
+
+  .header-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .header-actions .btn-ghost {
+    padding: 7px 10px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .header-actions .btn-primary {
+    padding: 7px 12px;
+    font-size: 13.5px;
+    white-space: nowrap;
   }
 }
 </style>
