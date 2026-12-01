@@ -40,3 +40,9 @@ nexus:
     max-per-user: ${NEXUS_APPLICATION_MAX_PER_USER:10}
   screenshot-jobs:
     result-directory: ${NEXUS_SCREENSHOT_JOB_RESULT_DIR:../data/screenshot-jobs}
+  usage:
+    kafka:
+      enabled: ${NEXUS_USAGE_KAFKA_ENABLED:false}
+      bootstrap-servers: ${NEXUS_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+      topic: ${NEXUS_USAGE_KAFKA_TOPIC:nexus.usage.events}
+      group-id: ${NEXUS_USAGE_KAFKA_GROUP_ID:nexus-usage-group}

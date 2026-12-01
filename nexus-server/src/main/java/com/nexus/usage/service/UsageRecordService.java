@@ -4,20 +4,21 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.nexus.auth.ApiKeyAuthenticator.ApiKeyIdentity;
 import com.nexus.usage.ApiCode;
 import com.nexus.usage.entity.UsageEvent;
+import com.nexus.usage.kafka.KafkaUsageEventProducer;
 import com.nexus.usage.mapper.UsageEventMapper;
 import com.nexus.usage.metrics.UsageRecordMetrics;
-import lombok.AllArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 
-@AllArgsConstructor
 @Service
 public class UsageRecordService {
     private static final Logger log = LoggerFactory.getLogger(UsageRecordService.class);
@@ -25,6 +26,24 @@ public class UsageRecordService {
     private final UsageEventWriter usageEventWriter;
     private final UsageEventMapper usageEventMapper;
     private final UsageRecordMetrics metrics;
+    private final KafkaUsageEventProducer kafkaProducer;
+
+    public UsageRecordService(UsageEventWriter usageEventWriter,
+                              UsageEventMapper usageEventMapper,
+                              UsageRecordMetrics metrics) {
+        this(usageEventWriter, usageEventMapper, metrics, Optional.empty());
+    }
+
+    @Autowired
+    public UsageRecordService(UsageEventWriter usageEventWriter,
+                              UsageEventMapper usageEventMapper,
+                              UsageRecordMetrics metrics,
+                              Optional<KafkaUsageEventProducer> kafkaProducer) {
+        this.usageEventWriter = usageEventWriter;
+        this.usageEventMapper = usageEventMapper;
+        this.metrics = metrics;
+        this.kafkaProducer = kafkaProducer.orElse(null);
+    }
 
 
     @Async("usageExecutor")
@@ -39,6 +58,18 @@ public class UsageRecordService {
         usageEvent.setDurationMs(durationMs);
         usageEvent.setOccurredAt(startUtc);
         usageEvent.setEventId(eventId);
+
+        if (kafkaProducer != null) {
+            try {
+                kafkaProducer.publish(usageEvent).join();
+            } catch (Exception exception) {
+                metrics.recordFailure(UsageRecordMetrics.FailureReason.WRITE_FAILED);
+                log.error("用量事件投递 Kafka 失败. apiCode={}, apiKeyId={}, appId={}, eventId={}",
+                        usageEvent.getApiCode(), usageEvent.getApiKeyId(), usageEvent.getApplicationId(),
+                        usageEvent.getEventId(), exception);
+            }
+            return;
+        }
 
         try {
             usageEventWriter.insertWithRetry(usageEvent);
