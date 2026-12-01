@@ -1,0 +1,65 @@
+server:
+  port: ${NEXUS_GATEWAY_PORT:8888}
+
+spring:
+  application:
+    name: nexus-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: nexus-api
+              uri: ${NEXUS_UPSTREAM_URI:http://127.0.0.1:18080}
+              predicates:
+                - Path=/api/**,/v1/**,/s/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: nexusCircuitBreaker
+                    fallbackUri: forward:/fallback/nexus
+            - id: flowops-api
+              uri: ${FLOWOPS_UPSTREAM_URI:http://127.0.0.1:8080}
+              predicates:
+                - Path=/flowOps/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: flowopsCircuitBreaker
+                    fallbackUri: forward:/fallback/flowops
+            - id: newcrisp-chat
+              uri: ${NEWCRISP_UPSTREAM_URI:http://127.0.0.1:8081}
+              predicates:
+                - Path=/chat/**,/staff.html,/customer.html,/widget.js
+              filters:
+                - StripPrefix=0
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 4
+        minimumNumberOfCalls: 4
+        failureRateThreshold: 50
+        waitDurationInOpenState: 2s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+    instances:
+      flowopsCircuitBreaker:
+        baseConfig: default
+      nexusCircuitBreaker:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 1500ms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,circuitbreakerevents
+  health:
+    circuitbreakers:
+      enabled: true
