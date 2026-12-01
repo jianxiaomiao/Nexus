@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.nexus.worker.ShortLinkWorkerNacosTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.813 s -- in com.nexus.worker.ShortLinkWorkerNacosTest

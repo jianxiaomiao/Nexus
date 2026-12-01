@@ -24,7 +24,8 @@ public final class ApplicationRateLimiter implements AutoCloseable {
     private final ScheduledExecutorService scheduler;
     private final Semaphore globalWaitingSlots;
 
-    private final int maxApplicationWaiters;
+    private volatile int maxApplicationWaiters;
+    private volatile boolean enabled = true;
     private final int maxApplicationStates;
     private final long intervalNanos;
     private final long waitTimeoutNanos;
@@ -69,6 +70,24 @@ public final class ApplicationRateLimiter implements AutoCloseable {
                 new Semaphore(maxGlobalWaiters);
     }
 
+    public void updateDynamicLimits(boolean enabled, int maxApplicationWaiters) {
+        if (maxApplicationWaiters <= 0) {
+            throw new IllegalArgumentException("maxApplicationWaiters must be positive");
+        }
+        this.enabled = enabled;
+        this.maxApplicationWaiters = maxApplicationWaiters;
+        log.info("Updated dynamic rate limits: enabled={}, maxApplicationWaiters={}",
+                enabled, maxApplicationWaiters);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public int getMaxApplicationWaiters() {
+        return maxApplicationWaiters;
+    }
+
     public RateLimitAdmission acquire(Long applicationId) {
         //校验applicationId
         if (applicationId == null || applicationId <= 0) {
@@ -78,6 +97,10 @@ public final class ApplicationRateLimiter implements AutoCloseable {
         if (closing.get()) {
             return new RateLimitAdmission.Rejected(
                     RateLimitAdmission.RejectReason.LIMITER_UNAVAILABLE);
+        }
+
+        if (!enabled) {
+            return new RateLimitAdmission.Allowed();
         }
 
         //查找或创建ApplicationRateState

@@ -4,7 +4,18 @@ server:
 spring:
   application:
     name: nexus-gateway
+  data:
+    redis:
+      host: ${NEXUS_REDIS_HOST:127.0.0.1}
+      port: ${NEXUS_REDIS_PORT:6379}
+      password: ${NEXUS_REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
   cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_DISCOVERY_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
     gateway:
       server:
         webflux:
@@ -12,12 +23,23 @@ spring:
             - id: nexus-api
               uri: ${NEXUS_UPSTREAM_URI:http://127.0.0.1:18080}
               predicates:
-                - Path=/api/**,/v1/**,/s/**
+                - Path=/api/**,/v1/**
               filters:
                 - name: CircuitBreaker
                   args:
                     name: nexusCircuitBreaker
                     fallbackUri: forward:/fallback/nexus
+            - id: nexus-worker-shortlink
+              uri: ${NEXUS_WORKER_URI:http://127.0.0.1:18082}
+              predicates:
+                - Path=/s/**,/worker/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${GATEWAY_RATE_REPLENISH:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_BURST:10}
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@apiKeyOrIpKeyResolver}"
             - id: flowops-api
               uri: ${FLOWOPS_UPSTREAM_URI:http://127.0.0.1:8080}
               predicates:
@@ -31,8 +53,6 @@ spring:
               uri: ${NEWCRISP_UPSTREAM_URI:http://127.0.0.1:8081}
               predicates:
                 - Path=/chat/**,/staff.html,/customer.html,/widget.js
-              filters:
-                - StripPrefix=0
 
 resilience4j:
   circuitbreaker:
